@@ -14,6 +14,8 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.nio.file.StandardOpenOption;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -74,7 +76,10 @@ public final class BehaviorTreeRepairTool {
 
     /**
      * Repairs a {@code .behavior} file on disk in place, if it has any safely-fixable phantom null array entries.
-     * The original is preserved alongside as {@code <name>.bak}.
+     * The original is preserved alongside as {@code <name>.bak} - or {@code <name>.bak.1}, {@code .bak.2}, etc. if
+     * an earlier repair already left a {@code .bak} there, so a repeat run never clobbers a previous backup.
+     * The repaired content is written to a temporary file first and moved into place atomically, so a failure
+     * partway through can't leave the source file truncated or corrupt.
      * <p>
      * If the file also has an unfixable issue (a decorator's null/missing child - see the class doc), nothing is
      * written: fixing the array entries alone would still leave a broken file, and this tool can't guess what the
@@ -96,12 +101,30 @@ public final class BehaviorTreeRepairTool {
             logger.warn("Not repairing '{}': found unfixable issues too - {}", file, result.unfixableIssues);
             return new Result(false, result.nullArrayEntriesRemoved, result.unfixableIssues, null);
         }
-        Path backup = file.resolveSibling(file.getFileName() + ".bak");
-        Files.write(backup, original.getBytes(StandardCharsets.UTF_8));
-        Files.write(file, result.cleanedJson.getBytes(StandardCharsets.UTF_8));
+        Path backup = nextFreeBackupPath(file);
+        Files.write(backup, original.getBytes(StandardCharsets.UTF_8), StandardOpenOption.CREATE_NEW);
+
+        Path temporary = Files.createTempFile(file.toAbsolutePath().getParent(), file.getFileName().toString(), ".tmp");
+        try {
+            Files.write(temporary, result.cleanedJson.getBytes(StandardCharsets.UTF_8));
+            Files.move(temporary, file, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+        } finally {
+            Files.deleteIfExists(temporary);
+        }
+
         logger.info("Repaired '{}': removed {} phantom null entr{} (backup at '{}')",
                 file, result.nullArrayEntriesRemoved, result.nullArrayEntriesRemoved == 1 ? "y" : "ies", backup);
         return result;
+    }
+
+    private static Path nextFreeBackupPath(Path file) {
+        Path candidate = file.resolveSibling(file.getFileName() + ".bak");
+        int suffix = 1;
+        while (Files.exists(candidate)) {
+            candidate = file.resolveSibling(file.getFileName() + ".bak." + suffix);
+            suffix++;
+        }
+        return candidate;
     }
 
     /**

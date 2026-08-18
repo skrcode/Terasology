@@ -9,6 +9,10 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Arrays;
+import java.util.List;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -91,5 +95,36 @@ public class BehaviorTreeRepairToolTest {
         assertFalse(result.changed);
         assertFalse(Files.exists(dir.resolve("broken.behavior.bak")));
         assertEquals(original, new String(Files.readAllBytes(file), StandardCharsets.UTF_8));
+    }
+
+    @Test
+    public void repairNeverClobbersAnExistingBackup(@TempDir Path dir) throws IOException {
+        Path file = dir.resolve("broken.behavior");
+        String original = "{ \"selector\": [\"success\", \"success\",] }";
+        Files.write(file, original.getBytes(StandardCharsets.UTF_8));
+        Path existingBackup = dir.resolve("broken.behavior.bak");
+        String someoneElsesBackup = "not the original - already there before repair() ran";
+        Files.write(existingBackup, someoneElsesBackup.getBytes(StandardCharsets.UTF_8));
+
+        BehaviorTreeRepairTool.repair(file);
+
+        assertEquals(someoneElsesBackup, new String(Files.readAllBytes(existingBackup), StandardCharsets.UTF_8));
+        Path versionedBackup = dir.resolve("broken.behavior.bak.1");
+        assertTrue(Files.exists(versionedBackup));
+        assertEquals(original, new String(Files.readAllBytes(versionedBackup), StandardCharsets.UTF_8));
+    }
+
+    @Test
+    public void repairLeavesOnlyTheFinalFileBehindNoStrayTempFiles(@TempDir Path dir) throws IOException {
+        Path file = dir.resolve("broken.behavior");
+        Files.write(file, "{ \"selector\": [\"success\", \"success\",] }".getBytes(StandardCharsets.UTF_8));
+
+        BehaviorTreeRepairTool.repair(file);
+
+        try (Stream<Path> entries = Files.list(dir)) {
+            List<String> names = entries.map(p -> p.getFileName().toString())
+                    .sorted().collect(Collectors.toList());
+            assertEquals(Arrays.asList("broken.behavior", "broken.behavior.bak"), names);
+        }
     }
 }
