@@ -47,4 +47,14 @@ public class BehaviorTreeBuilderTest {
 
         assertTrue(exception.getMessage().contains("invert"));
     }
+
+    @Test
+    public void missingChildInDecoratorFailsLoudlyInsteadOfLater() {
+        builder.registerDecorator("invert", InvertAction.class);
+
+        JsonParseException exception = assertThrows(JsonParseException.class,
+                () -> builder.fromJson("{ invert: {} }"));
+
+        assertTrue(exception.getMessage().contains("invert"));
+    }
 }
