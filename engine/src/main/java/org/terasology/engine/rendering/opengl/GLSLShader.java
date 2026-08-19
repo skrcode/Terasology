@@ -133,7 +133,16 @@ public class GLSLShader extends Shader {
     @Override
     public void recompile() {
         graphicsProcessing.asynchToDisplayThread(() -> {
-            registerAllShaderPermutations();
+            // doReload guards the identical call the same way, for the identical reason: a permutation
+            // that fails to compile on the current driver must not crash the game. This entry point
+            // reaches the same compile paths from ShaderManager.recompileAllShaders(), driven by the
+            // video settings screen switching feature presets, which is exactly where a
+            // never-before-compiled combination of features is first exercised.
+            try {
+                registerAllShaderPermutations();
+            } catch (RuntimeException e) {
+                logger.warn("{}", e.getMessage()); //NOPMD
+            }
         });
     }
 
