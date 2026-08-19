@@ -130,6 +130,16 @@ public class StateIngame implements GameState {
 
         boolean save = networkSystem.getMode().isAuthority();
         if (save && storageManager != null) {
+            // storageManager.startSaving() calls saveGamePreviewImage() synchronously, which reads
+            // whatever ScreenGrabber.saveScreenshot() finds already sitting in the final post-processing
+            // FBO. The main loop's last call into render() was at least one frame ago - normal gameplay
+            // frames keep that FBO current, but nothing has touched it since, so without a render here
+            // the screenshot is whatever was left over, typically stale or blank (#5321). worldRenderer
+            // is still live at this point - only disposed further down - so one more pass populates the
+            // FBO with real content immediately before it gets read.
+            if (worldRenderer != null) {
+                worldRenderer.render(RenderingStage.MONO);
+            }
             storageManager.waitForCompletionOfPreviousSaveAndStartSaving();
         }
 
