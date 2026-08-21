@@ -40,21 +40,6 @@ public final class BehaviorTreeRepairTool {
     private BehaviorTreeRepairTool() {
     }
 
-    public static final class Result {
-        public final boolean changed;
-        public final int nullArrayEntriesRemoved;
-        public final List<String> unfixableIssues;
-        /** The cleaned JSON, or {@code null} if {@link #changed} is false. */
-        public final String cleanedJson;
-
-        private Result(boolean changed, int nullArrayEntriesRemoved, List<String> unfixableIssues, String cleanedJson) {
-            this.changed = changed;
-            this.nullArrayEntriesRemoved = nullArrayEntriesRemoved;
-            this.unfixableIssues = unfixableIssues;
-            this.cleanedJson = cleanedJson;
-        }
-    }
-
     /**
      * Cleans the given behavior tree JSON: strips phantom null entries from composite child arrays, and reports
      * (without touching) any null/missing decorator child it finds along the way. Does not touch any file.
@@ -181,5 +166,20 @@ public final class BehaviorTreeRepairTool {
             return cleaned;
         }
         return element;
+    }
+
+    public static final class Result {
+        public final boolean changed;
+        public final int nullArrayEntriesRemoved;
+        public final List<String> unfixableIssues;
+        /** The cleaned JSON, or {@code null} if {@link #changed} is false. */
+        public final String cleanedJson;
+
+        private Result(boolean changed, int nullArrayEntriesRemoved, List<String> unfixableIssues, String cleanedJson) {
+            this.changed = changed;
+            this.nullArrayEntriesRemoved = nullArrayEntriesRemoved;
+            this.unfixableIssues = unfixableIssues;
+            this.cleanedJson = cleanedJson;
+        }
     }
 }
