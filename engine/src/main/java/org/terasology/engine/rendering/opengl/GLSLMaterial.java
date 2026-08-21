@@ -132,10 +132,20 @@ public class GLSLMaterial extends BaseMaterial {
         uniformLocationMap.clear();
         bindMap.clear();
 
-        disposalAction.shaderPrograms.put(0, shader.linkShaderProgram(0));
-        for (Set<ShaderProgramFeature> permutation : Sets.powerSet(shader.getAvailableFeatures())) {
-            int featureMask = ShaderProgramFeature.getBitset(permutation);
-            disposalAction.shaderPrograms.put(featureMask, shader.linkShaderProgram(featureMask));
+        // Existing programs are already gone by this point (above), so a failure here leaves the
+        // material with only whichever permutations linked before the failing one - degraded, not
+        // crashed. shader.linkShaderProgram itself does not validate link status, so what actually
+        // throws is upstream: the underlying shader failing to compile a permutation for the running
+        // driver, most reachable here since ShaderManager.recompileAllShaders() - the video settings
+        // screen's path - is what first exercises feature combinations a lower preset never used.
+        try {
+            disposalAction.shaderPrograms.put(0, shader.linkShaderProgram(0));
+            for (Set<ShaderProgramFeature> permutation : Sets.powerSet(shader.getAvailableFeatures())) {
+                int featureMask = ShaderProgramFeature.getBitset(permutation);
+                disposalAction.shaderPrograms.put(featureMask, shader.linkShaderProgram(featureMask));
+            }
+        } catch (RuntimeException e) {
+            logger.warn("Failed to recompile {}: {}", getUrn(), e.getMessage()); //NOPMD
         }
 
         //resolves #966
